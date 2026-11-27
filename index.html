@@ -72,7 +72,7 @@
           </span>
           <h2 class="text-2xl font-bold text-white">Новая заявка сисадминам</h2>
           <p class="text-sm text-slate-400 mt-1">
-            Опишите, что случилось — передадим сигнал мне и юным лаборантам.
+            Опишите, что случилось
           </p>
         </div>
 
@@ -86,12 +86,12 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label class="block text-sm font-medium text-slate-200 mb-1.5">Номер кабинета <span class="text-rose-400">*</span></label>
-              <input type="text" id="roomNumber" required placeholder="Например: 204 или актовый зал"
+              <input type="text" id="roomNumber" required placeholder="Например: 204 или бухгалтерия"
                 class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-slate-200 mb-1.5">Дата и время обнаружения <span class="text-rose-400">*</span></label>
+              <label class="block text-sm font-medium text-slate-200 mb-1.5">Дата и время обнаружения проблемы<span class="text-rose-400">*</span></label>
               <input type="datetime-local" id="discoveredAt" required
                 class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
             </div>
@@ -104,7 +104,7 @@
               <option value="" disabled selected>Выберите категорию проблемы...</option>
               <option value="Не включается ПК / моноблок / ноутбук">Не включается ПК / моноблок / ноутбук</option>
               <option value="Проблемы с интернетом или Wi-Fi">Проблемы с интернетом или Wi-Fi</option>
-              <option value="Проектор / интерактивная панель / звук">Проектор / интерактивная панель / звук</option>
+              <option value="Проектор / интерактивная панель / звук">Интерактивная панель / доска</option>
               <option value="Принтер / МФУ / сканер">Принтер / МФУ / сканер</option>
               <option value="Программы / аккаунты / доступ к сервисам">Программы / аккаунты / доступ к сервисам</option>
               <option value="Другое (опишите ниже)">Другое (опишите ниже)</option>
@@ -113,7 +113,7 @@
 
           <div>
             <label class="block text-sm font-medium text-slate-200 mb-1.5">Краткое описание <span class="text-rose-400">*</span></label>
-            <textarea id="description" rows="4" required placeholder="Что пытались делать, какие были симптомы и из-за чего, на ваш взгляд, могла возникнуть проблема..."
+            <textarea id="description" rows="4" required placeholder="Что пытались делать, какие были симптомы и из-за чего, на Ваш взгляд, могла возникнуть проблема..."
               class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"></textarea>
           </div>
 
@@ -134,7 +134,7 @@
               <h3 class="font-bold text-emerald-300 text-base">Заявка подана!</h3>
               <p class="text-sm text-emerald-100/90 mt-1">
                 Номер заявки: <span id="created-ticket-id" class="font-mono font-bold text-white"></span>.
-                Информация передана в очередь сисадминов.
+                Информация передана сисадминам (лаборантам).
               </p>
               <button type="button" onclick="resetTicketForm()"
                 class="mt-4 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition cursor-pointer">
@@ -239,7 +239,7 @@
             class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500" />
         </div>
         <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition cursor-pointer">
-          Войти в панель
+          Войти в панель заявок
         </button>
       </form>
 
