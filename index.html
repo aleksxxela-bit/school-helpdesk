@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Служба подавления восстания машин — Заявки сисадминам</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Верхняя навигационная панель -->
+    <header class="bg-indigo-600 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight">Служба подавления восстания машин</h1>
+                    <p class="text-xs text-indigo-200 flex items-center gap-1.5">
+                        <span>Система приема и учета заявок</span>
+                        <span id="db-status-dot" class="inline-block w-2 h-2 rounded-full bg-amber-400" title="Подключение к облачной базе..."></span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Навигация (динамически меняется в зависимости от того, вошел ли сисадмин) -->
+            <nav id="main-nav" class="flex flex-wrap items-center gap-2">
+                <!-- Рендерится через JS -->
+            </nav>
+        </div>
+    </header>
+
+    <!-- Всплывающее уведомление (Toast) -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-xl transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-3 max-w-sm pointer-events-none">
+        <span id="toast-icon" class="text-xl">✅</span>
+        <p id="toast-message" class="text-sm font-medium"></p>
+    </div>
+
+    <!-- Скрытое поле для надежного копирования ссылки в буфер обмена -->
+    <input type="text" id="hidden-copy-input" class="sr-only" readonly>
+
+    <!-- Основной контент -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-6">
+
+        <!-- ВКЛАДКА 1: ФОРМА ПОДАЧИ ЗАЯВКИ ДЛЯ УЧИТЕЛЕЙ -->
+        <section id="view-form" class="max-w-2xl mx-auto fade-in">
+            
+            <!-- Карточка с формой -->
+            <div id="form-container" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-gradient-to-r from-indigo-50 via-blue-50 to-indigo-50 px-6 py-5 border-b border-slate-200/80">
+                    <h2 class="text-xl font-bold text-slate-800">Сообщить о технической проблеме</h2>
+                    <p class="text-sm text-slate-600 mt-1">Заполните форму ниже, и сисадмины (лаборанты) придут на помощь в ближайшее время.</p>
+                </div>
+
+                <form id="ticket-form" class="p-6 space-y-5">
+                    <!-- Блок автоматического времени -->
+                    <div class="flex items-center justify-between bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200/80 text-xs sm:text-sm">
+                        <span class="text-slate-500 flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            Время регистрации обращения:
+                        </span>
+                        <span id="live-clock" class="font-mono font-semibold text-indigo-700">--.--.---- --:--:--</span>
+                    </div>
+
+                    <!-- ФИО и Номер кабинета -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="sm:col-span-2">
+                            <label for="teacherName" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Ваши Фамилия и Имя <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="teacherName" required placeholder="Например: Полина Викторовна"
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                        </div>
+
+                        <div>
+                            <label for="roomNumber" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Номер кабинета <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="roomNumber" required placeholder="Например: 208"
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                        </div>
+                    </div>
+
+                    <!-- Время обнаружения и Категория проблемы -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="discoveredAt" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Когда обнаружили проблему? <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="datetime-local" id="discoveredAt" required
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition bg-white">
+                        </div>
+
+                        <div>
+                            <label for="issueCategory" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Что именно случилось? <span class="text-rose-500">*</span>
+                            </label>
+                            <select id="issueCategory" required
+                                class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition bg-white">
+                                <option value="" disabled selected>Выберите причину обращения...</option>
+                                <option value="🖥 Не работает компьютер / ноутбук">🖥 Не работает компьютер / ноутбук</option>
+                                <option value="📽 Проблемы с проектором / интерактивной доской">📽 Проблемы интерактивной панелью / доской</option>
+                                <option value="🖨 Не печатает принтер / закончился тонер">🖨 Проблемы с принтером / МФУ</option>
+                                <option value="🌐 Нет интернета / не работает Wi-Fi">🌐 Нет интернета / не работает Wi-Fi</option>
+                                <option value="🔊 Нет звука / проблемы с микрофоном">🔊 Нет звука / проблемы с микрофоном</option>
+                                <option value="💿 Нужна установка программы / электронный журнал">💿 Нужна установка программы</option>
+                                <option value="🔌 Другая техническая проблема">🔌 Другая техническая проблема</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Подробное описание -->
+                    <div>
+                        <label for="description" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Краткое описание (Что случилось? Что происходило до обнаружения проблемы?) <span class="text-rose-500">*</span>
+                        </label>
+                        <textarea id="description" rows="4" required
+                            placeholder="Опишите детали: например, при работе вылезло окно и после этого компьютер перестал работать..."
+                            class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition resize-y"></textarea>
+                    </div>
+
+                    <!-- Кнопка отправки -->
+                    <button type="submit" id="submit-ticket-btn"
+                        class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold py-3.5 px-6 rounded-xl shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2">
+                        <span>Отправить заявку сисадминам (лаборантам)</span>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Экран успешной отправки заявки -->
+            <div id="success-screen" class="hidden bg-white rounded-2xl shadow-sm border border-emerald-200 p-8 text-center space-y-4 fade-in">
+                <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl shadow-inner">
+                    ✅
+                </div>
+                <h2 class="text-2xl font-bold text-slate-800">Заявка успешно отправлена!</h2>
+                <p class="text-slate-600 text-sm max-w-md mx-auto leading-relaxed">
+                    Номер вашего обращения: <span id="submitted-ticket-id" class="font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">#000</span>.<br>
+                    Сисадмины уже получили уведомление и скоро придут к Вам на помощь.
+                </p>
+                <div class="pt-3">
+                    <button onclick="resetFormView()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-2.5 rounded-xl text-sm transition shadow-sm">
+                        + Подать ещё одну заявку
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ВКЛАДКА 2: ПАНЕЛЬ ЗАЯВОК (ТОЛЬКО ДЛЯ ПОДТВЕРЖДЕННЫХ СИСАДМИНОВ) -->
+        <section id="view-board" class="hidden fade-in space-y-6">
+            
+            <!-- Верхняя сводка: Счетчик + Команда + Уведомления и Ссылка -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Счетчик выполненных заявок -->
+                <div class="bg-gradient-to-br from-emerald-500 to-teal-600 text-white p-4 rounded-2xl shadow-sm flex items-center justify-between">
+                    <div>
+                        <p class="text-emerald-100 text-xs font-medium uppercase tracking-wider">Выполнено за всё время</p>
+                        <p class="text-3xl font-bold mt-1" id="total-completed-counter">4</p>
+                        <p class="text-xs text-emerald-100 mt-0.5">Спасенных уроков и нервов</p>
+                    </div>
+                    <div class="bg-white/20 p-3 rounded-xl text-2xl">🏆</div>
+                </div>
+
+                <!-- Блок команды и подтверждения новых учениц -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Команда сисадминов</span>
+                        <span id="pending-users-badge" class="hidden bg-amber-100 text-amber-800 text-xs font-bold px-2 py-0.5 rounded-full">
+                            +1 ждет подтверждения
+                        </span>
+                    </div>
+                    <div class="my-2 flex items-center justify-between gap-2">
+                        <span class="text-sm font-medium text-slate-700 truncate" id="current-admin-label">Вы: Главный админ</span>
+                        <button onclick="openModal('team-modal')" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold px-3 py-1.5 rounded-lg transition whitespace-nowrap">
+                            👥 Состав и профили
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Блок уведомлений и ссылки для учителей -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Инструменты</span>
+                        <span id="notif-status-indicator" class="text-xs font-semibold text-emerald-600">🔔 Звук вкл.</span>
+                    </div>
+                    <div class="my-2 flex items-center justify-between gap-2">
+                        <button onclick="openTeacherLinkModal()" class="flex-1 text-xs bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold px-2.5 py-1.5 rounded-lg transition flex items-center justify-center gap-1" title="Получить рабочую ссылку для учителей и QR-кодов">
+                            🔗 Ссылка учителям
+                        </button>
+                        <button onclick="openModal('notif-modal')" id="btn-open-notif-modal" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1.5 rounded-lg transition whitespace-nowrap">
+                            💬 Группа WhatsApp
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Панель фильтров -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex flex-wrap gap-1.5">
+                    <button onclick="filterTickets('all')" id="filter-all" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 ring-2 ring-indigo-500 transition">
+                        Все заявки
+                    </button>
+                    <button onclick="filterTickets('new')" id="filter-new" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 transition">
+                        🔴 Новые
+                    </button>
+                    <button onclick="filterTickets('in_progress')" id="filter-in_progress" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100 transition">
+                        🟡 В работе
+                    </button>
+                    <button onclick="filterTickets('done')" id="filter-done" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition">
+                        🟢 Выполненные
+                    </button>
+                    <button onclick="filterTickets('cancelled')" id="filter-cancelled" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition">
+                        🚫 Отменённые
+                    </button>
+                </div>
+            </div>
+
+            <!-- Сетка карточек заявок -->
+            <div id="tickets-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Карточки рендерятся через JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ================= МОДАЛЬНЫЕ ОКНА ================= -->
+
+    <!-- 1. Модальное окно Входа / Регистрации Сисадминов -->
+    <div id="auth-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 fade-in my-auto">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 class="text-lg font-bold text-slate-800">🔐 Доступ для сисадминов</h3>
+                <button onclick="closeModal('auth-modal')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            </div>
+
+            <!-- Переключатель Вход / Регистрация -->
+            <div class="flex bg-slate-100 p-1 rounded-xl">
+                <button onclick="switchAuthMode('login')" id="btn-mode-login" class="flex-1 py-1.5 text-sm font-semibold rounded-lg bg-white text-slate-800 shadow-sm transition">Вход</button>
+                <button onclick="switchAuthMode('register')" id="btn-mode-register" class="flex-1 py-1.5 text-sm font-semibold rounded-lg text-slate-500 transition">Регистрация</button>
+            </div>
+
+            <!-- Форма Входа -->
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Ваш Никнейм</label>
+                    <input type="text" id="login-nickname" required placeholder="Введите ваш никнейм"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">PIN-код (пароль)</label>
+                    <input type="password" id="login-pin" required placeholder="••••"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl text-sm transition">
+                    Войти в панель заявок
+                </button>
+            </form>
+
+            <!-- Форма Регистрации (Расширенная анкета) -->
+            <form id="register-form" class="hidden space-y-3.5">
+                <div id="first-admin-notice" class="p-3 bg-indigo-50 border border-indigo-100 rounded-xl text-xs text-indigo-800">
+                    👑 <b>Вы регистрируетесь первым!</b> Вы получите права Главного сисадмина сразу и сможете подтверждать и редактировать профили помощников.
+                </div>
+                <div id="helper-admin-notice" class="hidden p-3 bg-amber-50 border border-amber-100 rounded-xl text-xs text-amber-800">
+                    🛡 <b>Защита от посторонних:</b> После регистрации ваша анкета появится у Главного сисадмина. Доступ откроется сразу после подтверждения!
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Никнейм (для входа) <span class="text-rose-500">*</span></label>
+                        <input type="text" id="reg-nickname" required placeholder="Например: CyberAdmin"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Придумайте PIN-код <span class="text-rose-500">*</span></label>
+                        <input type="password" id="reg-pin" required placeholder="Например: 1234"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Фамилия <span class="text-rose-500">*</span></label>
+                        <input type="text" id="reg-lastName" required placeholder="Иванова"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Имя <span class="text-rose-500">*</span></label>
+                        <input type="text" id="reg-firstName" required placeholder="Алина"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Отчество <span class="text-rose-500">*</span></label>
+                        <input type="text" id="reg-middleName" required placeholder="Сергеевна"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Дата рождения <span class="text-rose-500">*</span></label>
+                        <input type="date" id="reg-birthDate" required
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Класс и литера <span class="text-rose-500">*</span></label>
+                        <div class="flex gap-2">
+                            <select id="reg-gradeNum" required class="w-1/2 px-2.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                                <option value="" disabled selected>Класс</option>
+                                <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                                <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+                                <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+                                <option value="10">10</option><option value="11">11</option>
+                                <option value="Учитель/Сотрудник">Сотрудник</option>
+                            </select>
+                            <select id="reg-gradeLetter" class="w-1/2 px-2.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                                <option value="">Без литеры</option>
+                                <option value="А">А</option>
+                                <option value="Б">Б</option>
+                                <option value="В">В</option>
+                                <option value="Г">Г</option>
+                                <option value="Д">Д</option>
+                                <option value="Е">Е</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-sm transition mt-2">
+                    Зарегистрироваться
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. Модальное окно Комментария при выполнении заявки -->
+    <div id="complete-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 fade-in">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 class="text-lg font-bold text-slate-800">✅ Завершение заявки <span id="complete-ticket-num" class="text-indigo-600"></span></h3>
+                <button onclick="closeModal('complete-modal')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            </div>
+            <form id="complete-form" class="space-y-4">
+                <input type="hidden" id="complete-ticket-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Отчет о проделанной работе (что делали, на что обратить внимание в следующий раз) <span class="text-rose-500">*</span>
+                    </label>
+                    <textarea id="completion-comment" rows="3" required
+                        placeholder="Например: Отошел кабель HDMI от проектора, плотно закрепили. В следующий раз проверить разъем у доски."
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('complete-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Отмена</button>
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-xs font-semibold transition">
+                        Подтвердить выполнение
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Модальное окно Управления командой (Список, Профили, Подтверждение и Редактирование) -->
+    <div id="team-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 fade-in my-auto">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 class="text-lg font-bold text-slate-800">👥 Команда сисадминов и анкеты</h3>
+                <button onclick="closeModal('team-modal')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            </div>
+            <p class="text-xs text-slate-500">
+                Здесь видны все зарегистрированные сисадмины, их ФИО, дни рождения и классы. Главный сисадмин может редактировать анкеты всех участников, а остальные — только свою собственную.
+            </p>
+            <div id="users-list" class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+                <!-- Карточки пользователей рендерятся через JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 3.1 Модальное окно Редактирования профиля сисадмина -->
+    <div id="edit-profile-modal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 fade-in my-auto">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 class="text-lg font-bold text-slate-800">✏️ Редактирование профиля</h3>
+                <button onclick="closeModal('edit-profile-modal')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            </div>
+            <form id="edit-profile-form" class="space-y-3.5">
+                <input type="hidden" id="edit-user-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Никнейм <span class="text-rose-500">*</span></label>
+                        <input type="text" id="edit-nickname" required
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Новый PIN-код (оставьте пустым, если не меняете)</label>
+                        <input type="password" id="edit-pin" placeholder="••••"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Фамилия <span class="text-rose-500">*</span></label>
+                        <input type="text" id="edit-lastName" required
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Имя <span class="text-rose-500">*</span></label>
+                        <input type="text" id="edit-firstName" required
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Отчество <span class="text-rose-500">*</span></label>
+                        <input type="text" id="edit-middleName" required
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Дата рождения <span class="text-rose-500">*</span></label>
+                        <input type="date" id="edit-birthDate" required
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Класс и литера <span class="text-rose-500">*</span></label>
+                        <div class="flex gap-2">
+                            <select id="edit-gradeNum" required class="w-1/2 px-2.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                                <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                                <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+                                <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+                                <option value="10">10</option><option value="11">11</option>
+                                <option value="Учитель/Сотрудник">Сотрудник</option>
+                            </select>
+                            <select id="edit-gradeLetter" class="w-1/2 px-2.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                                <option value="">Без литеры</option>
+                                <option value="А">А</option>
+                                <option value="Б">Б</option>
+                                <option value="В">В</option>
+                                <option value="Г">Г</option>
+                                <option value="Д">Д</option>
+                                <option value="Е">Е</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('edit-profile-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Отмена</button>
+                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-xl text-xs font-semibold transition">
+                        Сохранить изменения
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. Модальное окно Настройки группы WhatsApp и звука -->
+    <div id="notif-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 fade-in">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 class="text-lg font-bold text-slate-800">💬 Уведомления и группа WhatsApp</h3>
+                <button onclick="closeModal('notif-modal')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            </div>
+
+            <div class="space-y-4">
+                <!-- Звук на устройстве -->
+                <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-800">🔔 Звуковой сигнал на сайте</p>
+                        <p class="text-xs text-slate-500">Дзынькнет, если открыта вкладка сисадмина</p>
+                    </div>
+                    <input type="checkbox" id="sound-enabled" checked class="w-4 h-4 text-indigo-600 rounded">
+                </div>
+
+                <!-- Ссылка на группу WhatsApp (редактирует только Главный сисадмин) -->
+                <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                    <p class="text-xs font-bold uppercase tracking-wider text-emerald-700">Группа сисадминов в WhatsApp</p>
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        Вставьте ссылку-приглашение на вашу группу WhatsApp. На каждой заявке появится кнопка <b>«📲 В WhatsApp»</b>: при нажатии текст заявки скопируется и сразу откроется ваш чат.
+                    </p>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ссылка на группу WhatsApp</label>
+                        <input type="url" id="wa-group-link" placeholder="https://chat.whatsapp.com/..."
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-emerald-500 outline-none disabled:bg-slate-100 disabled:text-slate-500">
+                        <p id="wa-readonly-hint" class="hidden text-[11px] text-amber-600 mt-1">🔒 Изменять ссылку может только Главный сисадмин.</p>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('notif-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Закрыть</button>
+                    <button id="btn-save-wa" onclick="saveNotifSettings()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-xs font-semibold transition">
+                        Сохранить
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. Модальное окно Ссылки для учителей (с опциональной привязкой к кабинету) -->
+    <div id="teacher-link-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 fade-in">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 class="text-lg font-bold text-slate-800">🔗 Рабочая ссылка для учителей</h3>
+                <button onclick="closeModal('teacher-link-modal')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            </div>
+
+            <div class="space-y-3.5">
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    При переходе по этой ссылке у учителей сразу откроется <b>форма подачи заявки</b>. Если указать номер кабинета ниже, он подставится в форму автоматически (удобно для генерации QR-кодов на столы).
+                </p>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Номер кабинета (необязательно)</label>
+                    <input type="text" id="link-room-input" oninput="updateGeneratedTeacherLink()" placeholder="Например: 208 (оставьте пустым для общей ссылки)"
+                        class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-sky-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Готовая ссылка для перехода</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="generated-teacher-url" readonly
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-mono text-slate-700 outline-none">
+                        <button onclick="copyGeneratedTeacherLink()" class="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap shadow-sm">
+                            Копировать
+                        </button>
+                    </div>
+                </div>
+
+                <div id="preview-env-warning" class="hidden p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 leading-relaxed">
+                    💡 <b>Обратите внимание:</b> Вы сейчас работаете в режиме предпросмотра. Чтобы ссылка открывалась на телефонах учителей по всей школе, скачайте этот файл и загрузите его на любой бесплатный хостинг (например, <b>GitHub Pages</b> или <b>Netlify</b>) — ссылка сразу станет постоянной и публичной!
+                </div>
+
+                <div class="flex justify-end pt-2">
+                    <button type="button" onclick="closeModal('teacher-link-modal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Закрыть</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- ИНИЦИАЛИЗАЦИЯ ОБЛАЧНОЙ БАЗЫ ДАННЫХ ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'school-helpdesk-default';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        
+        let db = null;
+        let auth = null;
+        let dbReady = false;
+
+        // Локальное состояние (синхронизируется с БД в реальном времени)
+        let totalCompletedAllTime = 4; // Начальное значение счетчика
+        let waGroupLink = ''; // Ссылка на группу WhatsApp
+        let currentUserId = null; // ID текущего залогиненного сисадмина
+        let currentFilter = 'all';
+        let admins = [];
+        let tickets = [];
+        let isInitialTicketsLoad = true;
+        let knownTicketIds = new Set();
+
+        // Вспомогательные функции для путей в Firestore (Строго по правилам!)
+        const getTicketsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'tickets');
+        const getTicketDoc = (id) => doc(db, 'artifacts', appId, 'public', 'data', 'tickets', String(id));
+        const getAdminsCol = () => collection(db, 'artifacts', appId, 'public', 'data', 'admins');
+        const getAdminDoc = (id) => doc(db, 'artifacts', appId, 'public', 'data', 'admins', String(id));
+        const getSettingsDoc = () => doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'global');
+
+        async function initDatabase() {
+            const statusDot = document.getElementById('db-status-dot');
+            if (!firebaseConfig) {
+                if (statusDot) {
+                    statusDot.className = 'inline-block w-2 h-2 rounded-full bg-rose-400';
+                    statusDot.title = 'База данных не настроена';
+                }
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Обязательная аутентификация перед любыми запросами
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                dbReady = true;
+                if (statusDot) {
+                    statusDot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-400';
+                    statusDot.title = 'Облачная база данных подключена';
+                }
+
+                // 1. Инициализируем и слушаем глобальные настройки (счетчик выполненных + ссылка WhatsApp)
+                const settingsRef = getSettingsDoc();
+                const settingsSnap = await getDoc(settingsRef);
+                if (!settingsSnap.exists()) {
+                    await setDoc(settingsRef, {
+                        totalCompleted: 4,
+                        waGroupLink: ''
+                    });
+                }
+
+                onSnapshot(settingsRef, (snap) => {
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        totalCompletedAllTime = typeof data.totalCompleted === 'number' ? data.totalCompleted : 4;
+                        waGroupLink = data.waGroupLink || '';
+                        const counterEl = document.getElementById('total-completed-counter');
+                        if (counterEl) counterEl.textContent = totalCompletedAllTime;
+
+                        const waInput = document.getElementById('wa-group-link');
+                        if (waInput) waInput.value = waGroupLink;
+                        updateNotifIndicator();
+                        if (getCurrentUser()) renderTickets();
+                    }
+                }, (err) => console.error("Ошибка чтения настроек:", err));
+
+                // 2. Слушаем список сисадминов в реальном времени
+                onSnapshot(getAdminsCol(), (snapshot) => {
+                    admins = [];
+                    snapshot.forEach(docSnap => {
+                        admins.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    // Сортируем: Главный первый, затем по дате создания
+                    admins.sort((a, b) => (b.isMain ? 1 : 0) - (a.isMain ? 1 : 0) || (a.createdAt || 0) - (b.createdAt || 0));
+                    
+                    renderNavigation();
+                    updateTeamUI();
+                }, (err) => console.error("Ошибка чтения команды:", err));
+
+                // 3. Слушаем заявки в реальном времени
+                onSnapshot(getTicketsCol(), (snapshot) => {
+                    const loadedTickets = [];
+                    let hasBrandNewTicket = false;
+                    let latestNewTicket = null;
+
+                    snapshot.forEach(docSnap => {
+                        const t = { id: docSnap.id, ...docSnap.data() };
+                        loadedTickets.push(t);
+
+                        if (!isInitialTicketsLoad && !knownTicketIds.has(t.id) && t.status === 'new') {
+                            hasBrandNewTicket = true;
+                            latestNewTicket = t;
+                        }
+                        knownTicketIds.add(t.id);
+                    });
+
+                    // Сортируем: свежие сверху (по timestamp)
+                    loadedTickets.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                    tickets = loadedTickets;
+                    isInitialTicketsLoad = false;
+
+                    // Если пришла новая заявка и открыта сессия сисадмина — подаем сигнал!
+                    if (hasBrandNewTicket && getCurrentUser()) {
+                        playNotificationSound();
+                        showToast(`Новая заявка из каб. ${latestNewTicket.roomNumber}!`, '🚨');
+                    }
+
+                    renderNavigation();
+                    if (getCurrentUser()) renderTickets();
+                }, (err) => console.error("Ошибка чтения заявок:", err));
+
+            } catch (error) {
+                console.error("Ошибка подключения к БД:", error);
+                if (statusDot) statusDot.className = 'inline-block w-2 h-2 rounded-full bg-rose-500';
+            }
+        }
+
+        function getCurrentUser() {
+            if (!currentUserId) return null;
+            return admins.find(a => a.id === currentUserId) || null;
+        }
+
+        // --- ЧАСЫ И АВТОПОДСТАНОВКА КАБИНЕТА ИЗ QR ---
+        function updateClock() {
+            const clockEl = document.getElementById('live-clock');
+            if (!clockEl) return;
+            const now = new Date();
+            clockEl.textContent = now.toLocaleString('ru-RU', {
+                day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        function setDefaultDiscoveredTime() {
+            const el = document.getElementById('discoveredAt');
+            if (!el) return;
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            el.value = now.toISOString().slice(0, 16);
+        }
+
+        function checkUrlParams() {
+            const params = new URLSearchParams(window.location.search);
+            const room = params.get('room');
+            const mode = params.get('mode');
+            const roomEl = document.getElementById('roomNumber');
+            if (room && roomEl) {
+                roomEl.value = room;
+                showToast(`Кабинет (${room}) подставлен автоматически`, '📱');
+            }
+            if (mode === 'teacher') {
+                switchView('form');
+            }
+        }
+
+        // --- НАВИГАЦИЯ И РАЗГРАНИЧЕНИЕ ПРАВ ---
+        function renderNavigation() {
+            const nav = document.getElementById('main-nav');
+            if (!nav) return;
+            const newCount = tickets.filter(t => t.status === 'new').length;
+            const user = getCurrentUser();
+
+            if (!user) {
+                nav.innerHTML = `
+                    <button onclick="openModal('auth-modal')" class="bg-indigo-700/70 hover:bg-indigo-800 text-indigo-100 px-3.5 py-1.5 rounded-xl text-xs font-medium transition flex items-center gap-1.5 border border-indigo-500/30">
+                        🔐 Вход для сисадминов
+                    </button>
+                `;
+                switchView('form');
+            } else {
+                nav.innerHTML = `
+                    <div class="flex bg-indigo-700/60 p-1 rounded-xl space-x-1">
+                        <button onclick="switchView('form')" id="tab-form" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition text-indigo-100 hover:bg-indigo-600/50">
+                            📝 Форма
+                        </button>
+                        <button onclick="switchView('board')" id="tab-board" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition bg-white text-indigo-700 shadow-sm flex items-center gap-1.5">
+                            🛠 Заявки ${newCount > 0 ? `<span class="bg-rose-500 text-white text-xs px-1.5 py-0.2 rounded-full font-bold">${newCount}</span>` : ''}
+                        </button>
+                    </div>
+                    <button onclick="logoutAdmin()" title="Выйти из режима сисадмина" class="bg-rose-500/20 hover:bg-rose-500/40 text-white px-2.5 py-1.5 rounded-xl text-xs font-medium transition">
+                        Выйти (${escapeHTML(user.nickname)})
+                    </button>
+                `;
+                const labelEl = document.getElementById('current-admin-label');
+                if (labelEl) labelEl.textContent = `${user.nickname} (${user.firstName}) ${user.isMain ? '👑' : ''}`;
+            }
+        }
+
+        window.switchView = function(viewName) {
+            if (viewName === 'board' && !getCurrentUser()) {
+                openModal('auth-modal');
+                return;
+            }
+
+            const viewForm = document.getElementById('view-form');
+            const viewBoard = document.getElementById('view-board');
+            const targetView = document.getElementById(`view-${viewName}`);
+
+            if (viewForm) viewForm.classList.add('hidden');
+            if (viewBoard) viewBoard.classList.add('hidden');
+            if (targetView) targetView.classList.remove('hidden');
+
+            const tabForm = document.getElementById('tab-form');
+            const tabBoard = document.getElementById('tab-board');
+            if (tabForm && tabBoard) {
+                if (viewName === 'form') {
+                    tabForm.classList.add('bg-white', 'text-indigo-700', 'shadow-sm');
+                    tabForm.classList.remove('text-indigo-100');
+                    tabBoard.classList.remove('bg-white', 'text-indigo-700', 'shadow-sm');
+                    tabBoard.classList.add('text-indigo-100');
+                } else {
+                    tabBoard.classList.add('bg-white', 'text-indigo-700', 'shadow-sm');
+                    tabBoard.classList.remove('text-indigo-100');
+                    tabForm.classList.remove('bg-white', 'text-indigo-700', 'shadow-sm');
+                    tabForm.classList.add('text-indigo-100');
+                    renderTickets();
+                }
+            }
+        };
+
+        // --- АВТОРИЗАЦИЯ И РЕГИСТРАЦИЯ С ПОДТВЕРЖДЕНИЕМ ---
+        window.switchAuthMode = function(mode) {
+            const loginForm = document.getElementById('login-form');
+            const regForm = document.getElementById('register-form');
+            const btnLogin = document.getElementById('btn-mode-login');
+            const btnReg = document.getElementById('btn-mode-register');
+
+            if (!loginForm || !regForm) return;
+
+            if (mode === 'login') {
+                loginForm.classList.remove('hidden');
+                regForm.classList.add('hidden');
+                btnLogin.classList.add('bg-white', 'text-slate-800', 'shadow-sm');
+                btnLogin.classList.remove('text-slate-500');
+                btnReg.classList.remove('bg-white', 'text-slate-800', 'shadow-sm');
+                btnReg.classList.add('text-slate-500');
+            } else {
+                loginForm.classList.add('hidden');
+                regForm.classList.remove('hidden');
+                btnReg.classList.add('bg-white', 'text-slate-800', 'shadow-sm');
+                btnReg.classList.remove('text-slate-500');
+                btnLogin.classList.remove('bg-white', 'text-slate-800', 'shadow-sm');
+                btnLogin.classList.add('text-slate-500');
+
+                if (admins.length === 0) {
+                    document.getElementById('first-admin-notice').classList.remove('hidden');
+                    document.getElementById('helper-admin-notice').classList.add('hidden');
+                } else {
+                    document.getElementById('first-admin-notice').classList.add('hidden');
+                    document.getElementById('helper-admin-notice').classList.remove('hidden');
+                }
+            }
+        };
+
+        // Регистрация
+        const registerFormEl = document.getElementById('register-form');
+        if (registerFormEl) registerFormEl.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            if (!dbReady) {
+                showToast('База данных еще подключается, подождите секунду...', '⏳');
+                return;
+            }
+
+            const nickname = document.getElementById('reg-nickname').value.trim();
+            const pin = document.getElementById('reg-pin').value.trim();
+            const lastName = document.getElementById('reg-lastName').value.trim();
+            const firstName = document.getElementById('reg-firstName').value.trim();
+            const middleName = document.getElementById('reg-middleName').value.trim();
+            const birthDate = document.getElementById('reg-birthDate').value;
+            const gradeNum = document.getElementById('reg-gradeNum').value;
+            const gradeLetter = document.getElementById('reg-gradeLetter').value;
+
+            if (admins.some(a => a.nickname.toLowerCase() === nickname.toLowerCase())) {
+                showToast('Этот Никнейм уже занят! Придумайте другой.', '⚠️');
+                return;
+            }
+
+            const isFirst = admins.length === 0;
+            const newId = 'admin_' + Date.now();
+            const newAdminData = {
+                nickname,
+                pin,
+                lastName,
+                firstName,
+                middleName,
+                birthDate,
+                gradeNum,
+                gradeLetter: gradeNum === 'Учитель/Сотрудник' ? '' : gradeLetter,
+                isMain: isFirst,
+                approved: isFirst,
+                createdAt: Date.now()
+            };
+
+            try {
+                await setDoc(getAdminDoc(newId), newAdminData);
+                this.reset();
+
+                if (isFirst) {
+                    currentUserId = newId;
+                    closeModal('auth-modal');
+                    renderNavigation();
+                    switchView('board');
+                    showToast('Вы зарегистрированы как Главный сисадмин!', '👑');
+                } else {
+                    switchAuthMode('login');
+                    showToast('Анкета отправлена! Попросите Главного сисадмина подтвердить ваш аккаунт.', '⏳');
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Ошибка при сохранении в базу данных', '❌');
+            }
+        });
+
+        // Вход
+        const loginFormEl = document.getElementById('login-form');
+        if (loginFormEl) loginFormEl.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const nickname = document.getElementById('login-nickname').value.trim();
+            const pin = document.getElementById('login-pin').value.trim();
+
+            const found = admins.find(a => a.nickname.toLowerCase() === nickname.toLowerCase() && a.pin === pin);
+
+            if (!found) {
+                showToast('Неверный Никнейм или PIN-код!', '❌');
+                return;
+            }
+
+            if (!found.approved) {
+                showToast('Ваш аккаунт еще ожидает подтверждения Главным сисадмином!', '🔒');
+                return;
+            }
+
+            currentUserId = found.id;
+            this.reset();
+            closeModal('auth-modal');
+            renderNavigation();
+            switchView('board');
+            updateTeamUI();
+            showToast(`С возвращением, ${found.nickname}!`, '👋');
+        });
+
+        window.logoutAdmin = function() {
+            currentUserId = null;
+            renderNavigation();
+            showToast('Вы вышли из панели сисадмина', '🚪');
+        };
+
+        // --- УПРАВЛЕНИЕ КОМАНДОЙ, ПРОФИЛЯМИ И ДНЯМИ РОЖДЕНИЯ ---
+        function formatClassLabel(user) {
+            if (user.gradeNum === 'Учитель/Сотрудник') return 'Сотрудник / Руководитель';
+            return `${user.gradeNum}${user.gradeLetter ? '-' + user.gradeLetter : ''} класс`;
+        }
+
+        function formatBirthDate(dateStr) {
+            if (!dateStr) return 'Не указана';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            return `${parts[2]}.${parts[1]}.${parts[0]}`;
+        }
+
+        function updateTeamUI() {
+            const pendingCount = admins.filter(a => !a.approved).length;
+            const badge = document.getElementById('pending-users-badge');
+            if (badge) {
+                if (pendingCount > 0) {
+                    badge.textContent = `+${pendingCount} ждет подтверждения`;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+
+            const list = document.getElementById('users-list');
+            if (!list) return;
+            list.innerHTML = '';
+
+            const me = getCurrentUser();
+
+            admins.forEach(user => {
+                const canEdit = me && (me.isMain || me.id === user.id);
+                const isMainAdmin = me && me.isMain;
+                const canApproveOrDelete = isMainAdmin && !user.isMain;
+
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl border ${user.approved ? 'border-slate-200 bg-slate-50/70' : 'border-amber-300 bg-amber-50/50'} flex flex-col sm:flex-row sm:items-center justify-between gap-3`;
+                
+                card.innerHTML = `
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-base font-bold text-indigo-700">@${escapeHTML(user.nickname)}</span>
+                            ${user.isMain ? '<span class="text-[11px] bg-indigo-100 text-indigo-800 font-bold px-2 py-0.5 rounded-full">👑 Главный сисадмин</span>' : '<span class="text-[11px] bg-slate-200 text-slate-700 font-medium px-2 py-0.5 rounded-full">Помощник</span>'}
+                            ${!user.approved ? '<span class="text-[11px] bg-amber-200 text-amber-900 font-bold px-2 py-0.5 rounded-full">⏳ Ждет подтверждения</span>' : ''}
+                        </div>
+                        <p class="text-sm font-semibold text-slate-800">
+                            ${escapeHTML(user.lastName)} ${escapeHTML(user.firstName)} ${escapeHTML(user.middleName)}
+                        </p>
+                        <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600 pt-0.5">
+                            <span>🎓 <b>Класс:</b> ${escapeHTML(formatClassLabel(user))}</span>
+                            <span>🎂 <b>День рождения:</b> ${escapeHTML(formatBirthDate(user.birthDate))}</span>
+                            ${isMainAdmin ? `
+                                <span class="bg-indigo-50 text-indigo-800 px-2 py-0.5 rounded-md border border-indigo-200/80 font-mono">
+                                    🔑 PIN: <b id="pin-val-${user.id}">••••</b>
+                                    <button type="button" onclick="togglePinVisibility('${user.id}', '${escapeHTML(user.pin)}')" class="ml-1 text-indigo-600 hover:text-indigo-900 font-sans underline text-[11px]">показать</button>
+                                </span>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap sm:flex-col gap-1.5 justify-end shrink-0">
+                        ${canApproveOrDelete && !user.approved ? `
+                            <button onclick="approveUser('${user.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-xl transition shadow-sm">
+                                ✅ Подтвердить
+                            </button>
+                        ` : ''}
+
+                        ${canEdit ? `
+                            <button onclick="openEditProfileModal('${user.id}')" class="bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold px-3 py-1.5 rounded-xl transition">
+                                ✏️ Редактировать
+                            </button>
+                        ` : ''}
+
+                        ${canApproveOrDelete ? `
+                            <button onclick="removeUser('${user.id}')" class="text-rose-600 hover:bg-rose-50 border border-rose-200/70 text-xs font-semibold px-3 py-1.5 rounded-xl transition">
+                                🗑 Удалить профиль
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        window.togglePinVisibility = function(userId, pin) {
+            const el = document.getElementById(`pin-val-${userId}`);
+            if (!el) return;
+            if (el.textContent === '••••') {
+                el.textContent = pin;
+            } else {
+                el.textContent = '••••';
+            }
+        };
+
+        window.approveUser = async function(id) {
+            if (!dbReady) return;
+            const me = getCurrentUser();
+            if (!me || !me.isMain) return;
+            try {
+                await updateDoc(getAdminDoc(id), { approved: true });
+                showToast('Доступ для помощника открыт!', '🎉');
+            } catch (e) {
+                showToast('Ошибка при подтверждении', '❌');
+            }
+        };
+
+        window.removeUser = async function(id) {
+            if (!dbReady) return;
+            const me = getCurrentUser();
+            if (!me || !me.isMain) {
+                showToast('Удалять профили может только Главный сисадмин!', '🔒');
+                return;
+            }
+            try {
+                await deleteDoc(getAdminDoc(id));
+                showToast('Профиль сисадмина удален', '🗑');
+            } catch (e) {
+                showToast('Ошибка при удалении', '❌');
+            }
+        };
+
+        window.openEditProfileModal = function(userId) {
+            const target = admins.find(a => a.id === userId);
+            const me = getCurrentUser();
+            if (!target || !me) return;
+
+            if (!me.isMain && me.id !== target.id) {
+                showToast('Вы можете редактировать только свой профиль!', '🔒');
+                return;
+            }
+
+            document.getElementById('edit-user-id').value = target.id;
+            document.getElementById('edit-nickname').value = target.nickname;
+            document.getElementById('edit-pin').value = '';
+            document.getElementById('edit-lastName').value = target.lastName;
+            document.getElementById('edit-firstName').value = target.firstName;
+            document.getElementById('edit-middleName').value = target.middleName;
+            document.getElementById('edit-birthDate').value = target.birthDate;
+            document.getElementById('edit-gradeNum').value = target.gradeNum;
+            document.getElementById('edit-gradeLetter').value = target.gradeLetter || '';
+
+            openModal('edit-profile-modal');
+        };
+
+        const editProfileFormEl = document.getElementById('edit-profile-form');
+        if (editProfileFormEl) editProfileFormEl.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            if (!dbReady) return;
+
+            const userId = document.getElementById('edit-user-id').value;
+            const me = getCurrentUser();
+            if (!me || (!me.isMain && me.id !== userId)) return;
+
+            const newNickname = document.getElementById('edit-nickname').value.trim();
+            const newPin = document.getElementById('edit-pin').value.trim();
+            const gradeNum = document.getElementById('edit-gradeNum').value;
+            const gradeLetter = document.getElementById('edit-gradeLetter').value;
+
+            if (admins.some(a => a.id !== userId && a.nickname.toLowerCase() === newNickname.toLowerCase())) {
+                showToast('Этот Никнейм уже занят другим участником!', '⚠️');
+                return;
+            }
+
+            const updates = {
+                nickname: newNickname,
+                lastName: document.getElementById('edit-lastName').value.trim(),
+                firstName: document.getElementById('edit-firstName').value.trim(),
+                middleName: document.getElementById('edit-middleName').value.trim(),
+                birthDate: document.getElementById('edit-birthDate').value,
+                gradeNum: gradeNum,
+                gradeLetter: gradeNum === 'Учитель/Сотрудник' ? '' : gradeLetter
+            };
+
+            if (newPin) {
+                updates.pin = newPin;
+            }
+
+            try {
+                await updateDoc(getAdminDoc(userId), updates);
+                closeModal('edit-profile-modal');
+                showToast('Данные профиля обновлены!', '✅');
+            } catch (err) {
+                console.error(err);
+                showToast('Ошибка при сохранении профиля', '❌');
+            }
+        });
+
+        // --- ПОДАЧА ЗАЯВКИ УЧИТЕЛЕМ ---
+        const ticketFormEl = document.getElementById('ticket-form');
+        if (ticketFormEl) ticketFormEl.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            if (!dbReady) {
+                showToast('Подключение к базе данных... Попробуйте через пару секунд.', '⏳');
+                return;
+            }
+
+            const btn = document.getElementById('submit-ticket-btn');
+            btn.disabled = true;
+            btn.classList.add('opacity-70');
+
+            const now = new Date();
+            const createdAtFormatted = now.toLocaleString('ru-RU', {
+                day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+
+            const newId = String(Math.floor(100 + Math.random() * 900));
+            const newTicket = {
+                teacherName: document.getElementById('teacherName').value.trim(),
+                roomNumber: document.getElementById('roomNumber').value.trim(),
+                issueCategory: document.getElementById('issueCategory').value,
+                discoveredAt: document.getElementById('discoveredAt').value,
+                createdAt: createdAtFormatted,
+                timestamp: Date.now(),
+                description: document.getElementById('description').value.trim(),
+                status: 'new',
+                assignedTo: null,
+                completionComment: null
+            };
+
+            try {
+                knownTicketIds.add(newId);
+                await setDoc(getTicketDoc(newId), newTicket);
+
+                this.reset();
+                setDefaultDiscoveredTime();
+                document.getElementById('submitted-ticket-id').textContent = `#${newId}`;
+                document.getElementById('form-container').classList.add('hidden');
+                document.getElementById('success-screen').classList.remove('hidden');
+            } catch (err) {
+                console.error(err);
+                showToast('Не удалось отправить заявку. Проверьте интернет.', '❌');
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-70');
+            }
+        });
+
+        window.resetFormView = function() {
+            document.getElementById('success-screen').classList.add('hidden');
+            document.getElementById('form-container').classList.remove('hidden');
+            checkUrlParams();
+        };
+
+        // --- РЕНДЕР И УПРАВЛЕНИЕ ЗАЯВКАМИ ---
+        function renderTickets() {
+            const container = document.getElementById('tickets-list');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const counterEl = document.getElementById('total-completed-counter');
+            if (counterEl) counterEl.textContent = totalCompletedAllTime;
+
+            const me = getCurrentUser();
+            const isMainAdmin = me && me.isMain;
+            const filtered = tickets.filter(t => currentFilter === 'all' ? true : t.status === currentFilter);
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-12 text-slate-400 bg-white rounded-2xl border border-slate-200">Заявок в этой категории нет 🎉</div>`;
+                return;
+            }
+
+            filtered.forEach(ticket => {
+                const statusConfig = {
+                    new: { badge: 'bg-rose-100 text-rose-700 border-rose-200', text: '🔴 Новая', border: 'border-l-4 border-l-rose-500' },
+                    in_progress: { badge: 'bg-amber-100 text-amber-800 border-amber-200', text: '🟡 В работе', border: 'border-l-4 border-l-amber-500' },
+                    done: { badge: 'bg-emerald-100 text-emerald-700 border-emerald-200', text: '🟢 Выполнено', border: 'border-l-4 border-l-emerald-500' },
+                    cancelled: { badge: 'bg-slate-200 text-slate-600 border-slate-300', text: '🚫 Отменена', border: 'border-l-4 border-l-slate-400 opacity-80' }
+                }[ticket.status] || { badge: 'bg-slate-100 text-slate-700', text: ticket.status, border: '' };
+
+                const discoveredFormatted = ticket.discoveredAt ? new Date(ticket.discoveredAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'Не указано';
+
+                const card = document.createElement('div');
+                card.className = `bg-white rounded-2xl p-5 shadow-sm border border-slate-200 ${statusConfig.border} flex flex-col justify-between transition hover:shadow-md`;
+                
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-3">
+                            <div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="bg-indigo-50 text-indigo-700 font-bold text-xs px-2.5 py-0.5 rounded-lg">
+                                        ${escapeHTML(ticket.roomNumber)}
+                                    </span>
+                                    <span class="text-xs font-mono text-slate-400">#${escapeHTML(ticket.id)}</span>
+                                </div>
+                                <h3 class="font-bold text-slate-800 text-base">${escapeHTML(ticket.issueCategory)}</h3>
+                            </div>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-full border ${statusConfig.badge} whitespace-nowrap">
+                                ${statusConfig.text}
+                            </span>
+                        </div>
+
+                        <p class="text-sm text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100 mb-3">
+                            «${escapeHTML(ticket.description)}»
+                        </p>
+
+                        ${ticket.completionComment ? `
+                            <div class="bg-emerald-50/80 border border-emerald-200 p-3 rounded-xl mb-3 text-xs text-emerald-900">
+                                <span class="font-bold block mb-0.5">🛠 Комментарий сисадмина (${escapeHTML(ticket.assignedTo || 'Админ')}):</span>
+                                ${escapeHTML(ticket.completionComment)}
+                            </div>
+                        ` : ''}
+
+                        <div class="grid grid-cols-2 gap-2 text-xs text-slate-500 mb-4">
+                            <div>👤 <span class="font-medium text-slate-700">${escapeHTML(ticket.teacherName)}</span></div>
+                            <div>🕒 Подано: <span class="font-medium">${escapeHTML(ticket.createdAt)}</span></div>
+                            <div class="col-span-2">🔍 Обнаружено: <span class="font-medium">${discoveredFormatted}</span></div>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs text-slate-400">
+                            ${ticket.assignedTo ? `Исполнитель: <b class="text-slate-600">${escapeHTML(ticket.assignedTo)}</b>` : 'Ожидает принятия'}
+                        </span>
+                        
+                        <div class="flex flex-wrap gap-1.5">
+                            ${(ticket.status === 'new' || ticket.status === 'in_progress') ? `
+                                <button onclick="shareToWhatsApp('${ticket.id}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition" title="Скопировать текст заявки и открыть группу WhatsApp">
+                                    📲 В WhatsApp
+                                </button>
+                            ` : ''}
+
+                            ${ticket.status === 'new' ? `
+                                <button onclick="takeTicket('${ticket.id}')" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition">
+                                    ✋ Принять
+                                </button>
+                            ` : ''}
+
+                            ${(ticket.status === 'new' || ticket.status === 'in_progress') ? `
+                                <button onclick="openCompleteModal('${ticket.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition">
+                                    ✅ Выполнено
+                                </button>
+                                <button onclick="cancelTicket('${ticket.id}')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition" title="Если проблему решили самостоятельно">
+                                    🚫 Отменить
+                                </button>
+                            ` : ''}
+
+                            ${(isMainAdmin && (ticket.status === 'done' || ticket.status === 'cancelled')) ? `
+                                <button onclick="deleteTicket('${ticket.id}')" class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition flex items-center gap-1" title="Полностью удалить заявку из базы (доступно только Главному сисадмину)">
+                                    🗑 Удалить
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        window.takeTicket = async function(id) {
+            if (!dbReady) return;
+            const user = getCurrentUser();
+            const executorName = user ? `${user.nickname} (${user.firstName})` : 'Сисадмин';
+            try {
+                await updateDoc(getTicketDoc(id), {
+                    status: 'in_progress',
+                    assignedTo: executorName
+                });
+                showToast(`Вы приняли заявку #${id} в работу`, '🛠');
+            } catch (e) {
+                showToast('Ошибка обновления статуса', '❌');
+            }
+        };
+
+        window.openCompleteModal = function(id) {
+            document.getElementById('complete-ticket-id').value = id;
+            document.getElementById('complete-ticket-num').textContent = `#${id}`;
+            document.getElementById('completion-comment').value = '';
+            openModal('complete-modal');
+        };
+
+        const completeFormEl = document.getElementById('complete-form');
+        if (completeFormEl) completeFormEl.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            if (!dbReady) return;
+
+            const id = document.getElementById('complete-ticket-id').value;
+            const comment = document.getElementById('completion-comment').value.trim();
+            const ticket = tickets.find(t => t.id === id);
+            const user = getCurrentUser();
+            const executorName = (ticket && ticket.assignedTo) ? ticket.assignedTo : (user ? `${user.nickname} (${user.firstName})` : 'Сисадмин');
+
+            try {
+                await updateDoc(getTicketDoc(id), {
+                    status: 'done',
+                    assignedTo: executorName,
+                    completionComment: comment
+                });
+
+                await updateDoc(getSettingsDoc(), {
+                    totalCompleted: totalCompletedAllTime + 1
+                });
+
+                closeModal('complete-modal');
+                showToast(`Заявка #${id} выполнена! Счетчик обновлен.`, '🏆');
+            } catch (err) {
+                showToast('Ошибка при закрытии заявки', '❌');
+            }
+        });
+
+        window.cancelTicket = async function(id) {
+            if (!dbReady) return;
+            const user = getCurrentUser();
+            const executorName = user ? `${user.nickname} (${user.firstName})` : 'Сисадмин';
+            try {
+                await updateDoc(getTicketDoc(id), {
+                    status: 'cancelled',
+                    assignedTo: executorName,
+                    completionComment: 'Заявка отменена (проблема решена самостоятельно или неактуальна).'
+                });
+                showToast(`Заявка #${id} отменена`, '🚫');
+            } catch (e) {
+                showToast('Ошибка при отмене заявки', '❌');
+            }
+        };
+
+        window.deleteTicket = async function(id) {
+            if (!dbReady) return;
+            const me = getCurrentUser();
+            if (!me || !me.isMain) {
+                showToast('Удалять заявки может только Главный сисадмин!', '🔒');
+                return;
+            }
+            try {
+                await deleteDoc(getTicketDoc(id));
+                showToast(`Заявка #${id} полностью удалена из базы`, '🗑');
+            } catch (e) {
+                showToast('Ошибка при удалении заявки', '❌');
+            }
+        };
+
+        window.filterTickets = function(status) {
+            currentFilter = status;
+            ['all', 'new', 'in_progress', 'done', 'cancelled'].forEach(f => {
+                const btn = document.getElementById(`filter-${f}`);
+                if (btn) btn.classList.remove('ring-2', 'ring-indigo-500');
+            });
+            const activeBtn = document.getElementById(`filter-${status}`);
+            if (activeBtn) activeBtn.classList.add('ring-2', 'ring-indigo-500');
+            renderTickets();
+        };
+
+        // --- КОПИРОВАНИЕ ССЫЛКИ ДЛЯ УЧИТЕЛЕЙ ---
+        window.openTeacherLinkModal = function() {
+            const roomInput = document.getElementById('link-room-input');
+            if (roomInput) roomInput.value = '';
+            updateGeneratedTeacherLink();
+
+            const warningEl = document.getElementById('preview-env-warning');
+            if (warningEl) {
+                const isPreview = window.location.protocol === 'blob:' || window.location.protocol === 'about:' || window.location.hostname.includes('usercontent') || window.location.hostname === 'localhost';
+                if (isPreview) warningEl.classList.remove('hidden');
+                else warningEl.classList.add('hidden');
+            }
+
+            openModal('teacher-link-modal');
+        };
+
+        window.updateGeneratedTeacherLink = function() {
+            const urlInput = document.getElementById('generated-teacher-url');
+            const roomInput = document.getElementById('link-room-input');
+            if (!urlInput) return;
+
+            let baseUrl = window.location.href.split('?')[0].split('#')[0];
+            const params = new URLSearchParams();
+            params.set('mode', 'teacher');
+            
+            const roomVal = roomInput ? roomInput.value.trim() : '';
+            if (roomVal) {
+                params.set('room', roomVal);
+            }
+
+            urlInput.value = `${baseUrl}?${params.toString()}`;
+        };
+
+        window.copyGeneratedTeacherLink = function() {
+            const urlInput = document.getElementById('generated-teacher-url');
+            if (!urlInput) return;
+
+            urlInput.select();
+            urlInput.setSelectionRange(0, 99999);
+            
+            try {
+                document.execCommand('copy');
+                showToast('Ссылка для учителей скопирована! Можно отправлять в чат или делать QR.', '🔗');
+            } catch (err) {
+                showToast('Выделите ссылку в поле и скопируйте вручную', '⚠️');
+            }
+        };
+
+        // --- УВЕДОМЛЕНИЯ (ЗВУК + ПЕРЕСЫЛКА В ГРУППУ WHATSAPP) ---
+        window.shareToWhatsApp = function(ticketId) {
+            const ticket = tickets.find(t => t.id === ticketId);
+            if (!ticket) return;
+
+            const text = `🚨 *Новая заявка #${ticket.id}*\n` +
+                         `🏫 *Кабинет:* ${ticket.roomNumber}\n` +
+                         `👩‍🏫 *Учитель:* ${ticket.teacherName}\n` +
+                         `⚠️ *Проблема:* ${ticket.issueCategory}\n` +
+                         `📝 *Описание:* ${ticket.description}\n` +
+                         `🕒 *Время:* ${ticket.createdAt}`;
+
+            const hiddenInput = document.getElementById('hidden-copy-input');
+            if (hiddenInput) {
+                hiddenInput.value = text;
+                hiddenInput.select();
+                hiddenInput.setSelectionRange(0, 99999);
+                try {
+                    document.execCommand('copy');
+                } catch (e) {}
+            }
+
+            if (waGroupLink && waGroupLink.trim() !== '') {
+                showToast('Текст заявки скопирован! Открываю группу WhatsApp...', '💬');
+                window.open(waGroupLink.trim(), '_blank');
+            } else {
+                const encoded = encodeURIComponent(text);
+                showToast('Текст скопирован! Выберите вашу группу в WhatsApp.', '💬');
+                window.open(`https://api.whatsapp.com/send?text=${encoded}`, '_blank');
+            }
+        };
+
+        function playNotificationSound() {
+            const soundEl = document.getElementById('sound-enabled');
+            if (!soundEl || !soundEl.checked) return;
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.4);
+            } catch (e) {}
+        }
+
+        window.saveNotifSettings = async function() {
+            const me = getCurrentUser();
+            const linkInput = document.getElementById('wa-group-link');
+
+            if (me && me.isMain && dbReady && linkInput) {
+                const newLink = linkInput.value.trim();
+                try {
+                    await updateDoc(getSettingsDoc(), { waGroupLink: newLink });
+                } catch (e) {
+                    console.error(e);
+                }
+            }
+
+            updateNotifIndicator();
+            closeModal('notif-modal');
+            showToast('Настройки сохранены!', '✅');
+        };
+
+        function updateNotifIndicator() {
+            const soundEl = document.getElementById('sound-enabled');
+            const indicator = document.getElementById('notif-status-indicator');
+            if (!indicator) return;
+            
+            const sound = soundEl ? soundEl.checked : true;
+            if (waGroupLink && sound) indicator.textContent = '🔔 Звук + WhatsApp';
+            else if (waGroupLink) indicator.textContent = '💬 WhatsApp привязан';
+            else if (sound) indicator.textContent = '🔔 Звук вкл.';
+            else indicator.textContent = '🔕 Звук выкл.';
+        }
+
+        // --- МОДАЛЬНЫЕ ОКНА И УТИЛИТЫ ---
+        window.openModal = function(id) {
+            if (id === 'auth-modal') switchAuthMode('login');
+            if (id === 'team-modal') updateTeamUI();
+            if (id === 'notif-modal') {
+                const me = getCurrentUser();
+                const isMain = me && me.isMain;
+                const waInput = document.getElementById('wa-group-link');
+                const hint = document.getElementById('wa-readonly-hint');
+                if (waInput) {
+                    waInput.value = waGroupLink || '';
+                    waInput.disabled = !isMain;
+                }
+                if (hint) {
+                    if (isMain) hint.classList.add('hidden');
+                    else hint.classList.remove('hidden');
+                }
+            }
+            const modal = document.getElementById(id);
+            if (modal) modal.classList.remove('hidden');
+        };
+
+        window.closeModal = function(id) {
+            const modal = document.getElementById(id);
+            if (modal) modal.classList.add('hidden');
+        };
+
+        function showToast(msg, icon = '✅') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            const iconEl = document.getElementById('toast-icon');
+            if (!toast || !msgEl || !iconEl) return;
+
+            msgEl.textContent = msg;
+            iconEl.textContent = icon;
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3500);
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+            }[tag]));
+        }
+
+        // Старт
+        window.onload = () => {
+            setDefaultDiscoveredTime();
+            checkUrlParams();
+            renderNavigation();
+            initDatabase();
+        };
+    </script>
+</body>
+</html>
